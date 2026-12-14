@@ -30,7 +30,7 @@ const allFields = [
 ];
 
 // Actions registered outside the blueprints (see index.js).
-const REGISTRY_LEVEL_ACTIONS = ['identify'];
+const REGISTRY_LEVEL_ACTIONS = [];
 
 // Manifest fields older Gladys releases reject as unknown, with the first
 // release accepting them. The store validator refuses a manifest whose
@@ -158,19 +158,6 @@ test('section fields are purely presentational', () => {
   }
 });
 
-test('dynamic selects declare a source and no static options', () => {
-  const dynamicSelects = allFields.filter((f) => f.source !== undefined);
-  assert.ok(dynamicSelects.length > 0, 'the template demonstrates a dynamic select');
-  for (const field of dynamicSelects) {
-    assert.equal(field.source, 'devices', 'the only core-defined source in V1 is "devices"');
-    assert.equal(
-      field.options,
-      undefined,
-      `field "${field.key}": declaring source and options together rejects the manifest`,
-    );
-  }
-});
-
 test('the manifest version is the package version, and the image is tagged with it', () => {
   // The Release workflow writes all three: a mismatch means one was edited by
   // hand, and Gladys would offer a version whose image is another one.
@@ -201,4 +188,27 @@ test('field placeholders are multi-language objects', () => {
     assert.equal(typeof field.placeholder, 'object', `field "${field.key}": placeholder`);
     assert.ok(field.placeholder.en, `field "${field.key}": placeholder needs an English text`);
   }
+});
+
+test('every multi-language text is given in en, fr, de and es', () => {
+  const walk = (node, path) => {
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, `${path}[${i}]`));
+    } else if (node && typeof node === 'object') {
+      if ('en' in node) {
+        for (const lang of ['en', 'fr', 'de', 'es']) {
+          assert.ok(node[lang], `${path}.${lang} is missing`);
+        }
+      } else {
+        for (const [key, value] of Object.entries(node)) {
+          walk(value, `${path}.${key}`);
+        }
+      }
+    }
+  };
+  walk(manifest, 'manifest');
+});
+
+test('the integration only uses the cloud transport', () => {
+  assert.deepEqual(manifest.transports, ['cloud']);
 });

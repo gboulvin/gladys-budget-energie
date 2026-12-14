@@ -1,45 +1,35 @@
-// -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
-// -----------------------------------------------------------------------------
+// Integration configuration: defaults (mirroring the manifest `default`
+// values) and normalization, so the rest of the code never sees `undefined`.
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+export const ZONES = ['BE', 'FR', 'NL', 'DE-LU'];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  zone: 'BE',
+  // Supplier margin added to the spot price, in EUR/kWh, VAT excluded.
+  margin: 0.015,
+  // Network fees, levies and taxes, in EUR/kWh, VAT excluded.
+  fees: 0.12,
+  vat: 21,
+  // The price (VAT included, EUR/kWh) under which the "cheap" state is on.
+  cheap_threshold: 0.2,
+};
+
+const num = (value, fallback) => {
+  const n = Number(value ?? fallback);
+  return Number.isFinite(n) ? n : fallback;
 };
 
 /**
- * Merge the user config with the defaults.
+ * Merge the user config with the defaults, forcing the types (a form can
+ * send strings).
  * @param {Record<string, unknown>} raw config returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    zone: ZONES.includes(raw.zone) ? raw.zone : DEFAULT_CONFIG.zone,
+    margin: num(raw.margin, DEFAULT_CONFIG.margin),
+    fees: num(raw.fees, DEFAULT_CONFIG.fees),
+    vat: num(raw.vat, DEFAULT_CONFIG.vat),
+    cheap_threshold: num(raw.cheap_threshold, DEFAULT_CONFIG.cheap_threshold),
   };
 }
